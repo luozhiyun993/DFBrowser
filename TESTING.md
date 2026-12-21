@@ -1,5 +1,10 @@
 # Testing / 验收范围
 
+## v0.1.5 regression
+
+- 122 automated assertions pass, 0 failures. New coverage: local HTML/XHTML files accepted (including `file://localhost`, symlinks, spaces in names); missing files, directories, `/dev/null`, remote `file://host/`, trailing slashes, query/fragment, non-web types (PDF) and control/bidi characters in file names rejected; one file under different spellings deduplicated; decoded display of name and path; a catch-all `*` rule never auto-routes a local file and remembering a choice for a file adds no rule.
+- Not covered by automated tests: the real Finder double-click path and TCC-protected folders (`~/Downloads`, `~/Documents`, `~/Desktop`) with sandboxed browsers such as Safari.
+
 ## v0.1.4 regression
 
 - 101 automated assertions pass, 0 failures. New coverage: host-pattern normalization (pasted URLs, case, ports, trailing dots, invalid input), wildcard matching (`*.google.com` covers bare domain and subdomains but not lookalikes or suffix-appended hosts; `*.openai.*` covers `openai.com`), first-match ordering, self-targeting and invalid rules skipped, mixed batches falling back to the chooser, remembered exact-host rules, rule persistence in an isolated defaults suite, JSON export/import round trip, browser resolution by bundle ID / name / partial name, merge semantics.
@@ -73,8 +78,9 @@ open -a /Applications/DFBrowser.app "https://example.com/?request=2"
 ```
 
 5. Verify the first request is not overwritten, and choose or cancel each request.
-6. Click ordinary web links from another app that honors system defaults.
-7. Restore another default browser and verify direct opening before uninstalling DFBrowser.
+6. Double-click a local `.html` file in Finder (or `open some.html`); verify the chooser shows the file name and path, and the selected browser opens it.
+7. Click ordinary web links from another app that honors system defaults.
+8. Restore another default browser and verify direct opening before uninstalling DFBrowser.
 
 ## Distribution limitations
 

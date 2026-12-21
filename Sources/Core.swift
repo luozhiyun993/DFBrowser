@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 
 struct BrowserCandidate: Identifiable, Equatable {
     let bundleID: String
@@ -134,25 +135,59 @@ enum LinkValidation {
         guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
               let host = url.host, !host.isEmpty else { return false }
         // Do not route malformed URL strings or control characters into applications.
-        return !url.absoluteString.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+        return !containsControlCharacters(url.absoluteString)
     }
 
-    static func uniqueWebURLs(_ urls: [URL]) -> [URL] {
+    /// Web document types DFBrowser declares in Info.plist; macOS routes these
+    /// local files to the default browser.
+    private static let localDocumentTypes: [UTType] = [.html, UTType("public.xhtml")].compactMap { $0 }
+
+    /// Local web documents (for example `.html` files) handed to DFBrowser once it is
+    /// the default browser. Only existing regular files of a declared web document
+    /// type are accepted; directories, devices, FIFOs, broken links, remote
+    /// `file://host/` URLs and URLs carrying a query or fragment are not.
+    static func isLocalFile(_ url: URL) -> Bool {
+        guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost",
+              !url.hasDirectoryPath, url.query == nil, url.fragment == nil,
+              !url.path.isEmpty, !containsControlCharacters(url.path) else { return false }
+        let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+        guard (try? resolved.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+              let type = UTType(filenameExtension: resolved.pathExtension) else { return false }
+        return localDocumentTypes.contains { type.conforms(to: $0) }
+    }
+
+    static func isOpenable(_ url: URL) -> Bool { isWebURL(url) || isLocalFile(url) }
+
+    static func uniqueOpenableURLs(_ urls: [URL]) -> [URL] {
         var seen = Set<String>()
-        return urls.filter { isWebURL($0) && seen.insert($0.absoluteString).inserted }
+        return urls.filter { url in
+            guard isOpenable(url) else { return false }
+            // Different spellings of one file (symlinks, /var vs /private/var,
+            // file://localhost/) open one tab; the original URL is still passed on.
+            let key = url.isFileURL ? "file:" + url.standardizedFileURL.resolvingSymlinksInPath().path : url.absoluteString
+            return seen.insert(key).inserted
+        }
     }
 
     static func displayHost(_ url: URL) -> String {
+        if url.isFileURL { return url.lastPathComponent.isEmpty ? "本地文件" : url.lastPathComponent }
         let host = url.host ?? "网页链接"
         return url.port.map { "\(host):\($0)" } ?? host
     }
 
     static func displayURL(_ url: URL) -> String {
+        if url.isFileURL { return url.path }
         // Credentials are never rendered, but the actual URL is passed intact.
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return displayHost(url) }
         components.user = nil
         components.password = nil
         return components.string ?? displayHost(url)
+    }
+
+    /// Checks Unicode Cc/Cf (including bidi overrides). File URLs are checked on the
+    /// decoded path, because percent-encoding hides them from `absoluteString`.
+    private static func containsControlCharacters(_ string: String) -> Bool {
+        string.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
     }
 }
 
@@ -171,7 +206,7 @@ struct RequestQueue {
     var count: Int { requests.count }
 
     mutating func append(_ urls: [URL]) -> Bool {
-        let valid = LinkValidation.uniqueWebURLs(urls)
+        let valid = LinkValidation.uniqueOpenableURLs(urls)
         guard !valid.isEmpty else { return false }
         requests.append(LinkRequest(urls: valid))
         return true

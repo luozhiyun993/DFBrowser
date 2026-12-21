@@ -4,6 +4,12 @@ A lightweight native macOS browser picker. When another app opens a web link thr
 
 一个原生 macOS 浏览器选择器：其他软件通过系统打开网页链接时，先显示选择浮窗，点击浏览器后再打开。
 
+## v0.1.5 update / 更新
+
+0.1.5 fixes local HTML files getting stuck. Once DFBrowser is the default browser, macOS also routes `.html` / `.xhtml` files to it; earlier versions rejected them and left the chooser with every browser disabled. Local web documents now show the chooser (file name and full path) and open in the selected browser. URL rules never apply to local files.
+
+0.1.5 修复本地 HTML 文件打不开的问题：设为默认浏览器后，双击 `.html` 文件会交给 DFBrowser，旧版会拒绝并让选择浮窗卡住；现在会显示文件名和路径，选好浏览器后打开。
+
 ## v0.1.4 update / 更新
 
 0.1.4 adds **URL rules (网址规则)**: map host patterns to browsers (e.g. `*.google.com → Chrome`), so matching links open directly without the chooser. Rules can be edited in the menu-bar → **网址规则…** window, created from the chooser ("以后 … 都直接用所选浏览器打开"), and imported/exported as JSON. Hold **Option** while clicking a link to bypass rules. Text fields now support Cmd+C/V/X/A/Z. See [URL rules](#url-rules--网址规则).
@@ -23,9 +29,9 @@ A lightweight native macOS browser picker. When another app opens a web link thr
 
 ## Download / 下载
 
-Download the Apple Silicon app ZIP from the [v0.1.4 preview release](https://github.com/luozhiyun993/DFBrowser/releases/tag/v0.1.4).
+Download the Apple Silicon app ZIP from the [v0.1.5 preview release](https://github.com/luozhiyun993/DFBrowser/releases/tag/v0.1.5).
 
-从 [Releases](https://github.com/luozhiyun993/DFBrowser/releases) 下载 `DFBrowser-0.1.4-macOS-arm64.zip`。它包含带蓝色分流图标的 `DFBrowser.app`。
+从 [Releases](https://github.com/luozhiyun993/DFBrowser/releases) 下载 `DFBrowser-0.1.5-macOS-arm64.zip`。它包含带蓝色分流图标的 `DFBrowser.app`。
 
 **Requirements:** Apple Silicon Mac; minimum deployment target macOS 13. Tested on macOS 15. Intel and older macOS versions have not been validated.
 
@@ -36,6 +42,7 @@ Download the Apple Silicon app ZIP from the [v0.1.4 preview release](https://git
 - SwiftUI + AppKit native app with no third-party runtime dependencies.
 - Discover installed browsers, show their icons and names, and refresh the list.
 - Choose a browser for each request, or set up URL rules so matching links skip the chooser (see below).
+- Local web documents handed to DFBrowser (`.html`, `.htm`, `.xhtml`, which macOS routes to the default browser) also show the chooser and open in the selected browser. URL rules never apply to local files.
 - Cancel with Esc; keyboard shortcuts 1–9; queued requests do not overwrite the current request.
 - No URL history storage, page fetching, analytics, or URL uploads.
 - Explicit registration as a browser candidate; default browser selection is performed by the user in System Settings.
@@ -112,6 +119,7 @@ The app has no persistent link history. Pending URLs live in memory until opened
 
 ## Version history
 
+- **0.1.5**: local `.html` / `.xhtml` files open through the chooser instead of getting stuck.
 - **0.1.4**: URL rules with wildcard host patterns, remember-this-site from the chooser, JSON import/export, Option to bypass, standard edit shortcuts in text fields.
 - **0.1.3**: menu-bar-only launch, no startup panel, native login-startup switch with approval/error states.
 - **0.1.2**: new app icon and packaged local installation.

@@ -51,7 +51,7 @@ final class AppModel: ObservableObject {
 
     /// Links matching a routing rule open directly; holding Option forces the chooser.
     func receive(_ urls: [URL], applyRules: Bool = true) {
-        let valid = LinkValidation.uniqueWebURLs(urls)
+        let valid = LinkValidation.uniqueOpenableURLs(urls)
         if applyRules, !NSEvent.modifierFlags.contains(.option),
            let bundleID = LinkRouter.bundleID(for: valid, rules: rules),
            let appURL = applicationURLForBundleID(bundleID) {
@@ -64,7 +64,7 @@ final class AppModel: ObservableObject {
             return
         }
         guard queue.append(urls) else {
-            errorMessage = "仅支持有效的 HTTP / HTTPS 网页链接。"
+            errorMessage = "仅支持有效的 HTTP / HTTPS 网页链接或本地 HTML 文件。"
             requestPresentation?()
             return
         }
@@ -97,10 +97,10 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.isOpening = false
             if let error {
-                self.errorMessage = "无法用 \(browser.name) 打开链接：\(error.localizedDescription)"
+                self.errorMessage = "无法用 \(browser.name) 打开：\(error.localizedDescription)"
             } else {
                 if remember {
-                    self.rules = LinkRouter.remembering(hosts: request.urls.compactMap(\.host), bundleID: browser.bundleID,
+                    self.rules = LinkRouter.remembering(hosts: request.urls.filter { !$0.isFileURL }.compactMap(\.host), bundleID: browser.bundleID,
                                                         browserName: browser.name, in: self.rules)
                 }
                 self.rememberChoice = false
@@ -259,7 +259,7 @@ struct BrowserChooserView: View {
             header
             linkCard
             browserList
-            if let request = model.currentRequest {
+            if let request = model.currentRequest, request.urls.contains(where: { !$0.isFileURL && $0.host != nil }) {
                 Toggle(rememberLabel(request), isOn: $model.rememberChoice)
                     .toggleStyle(.checkbox).font(.system(size: 12)).disabled(model.isOpening)
             }
@@ -285,7 +285,7 @@ struct BrowserChooserView: View {
 
     private func rememberLabel(_ request: LinkRequest) -> String {
         var seen = Set<String>()
-        let hosts = request.urls.compactMap(\.host).filter { seen.insert($0.lowercased()).inserted }
+        let hosts = request.urls.filter { !$0.isFileURL }.compactMap(\.host).filter { seen.insert($0.lowercased()).inserted }
         let subject = hosts.count == 1 ? hosts[0] : "这 \(hosts.count) 个网站"
         return "以后 \(subject) 都直接用所选浏览器打开"
     }
@@ -328,18 +328,18 @@ struct BrowserChooserView: View {
         if let request = model.currentRequest, let url = request.urls.first {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Image(systemName: "link").foregroundStyle(.secondary)
+                    Image(systemName: url.isFileURL ? "doc" : "link").foregroundStyle(.secondary)
                     Text(LinkValidation.displayHost(url)).font(.system(size: 14, weight: .medium))
                     Spacer()
                     if request.urls.count > 1 {
-                        Text("\(request.urls.count) 个链接").font(.caption).foregroundStyle(.secondary)
+                        Text("\(request.urls.count) 项").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Text(LinkValidation.displayURL(url))
                     .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                     .lineLimit(2).truncationMode(.middle)
                 if request.urls.count > 1 {
-                    Text("这批链接将全部交给你选中的浏览器。")
+                    Text("这批内容将全部交给你选中的浏览器。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
